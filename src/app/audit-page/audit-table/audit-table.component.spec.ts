@@ -15,6 +15,7 @@ import { AuditMock } from '@dspace/core/testing/audit.mock';
 import { DSONameServiceMock } from '@dspace/core/testing/dso-name.service.mock';
 import { createSuccessfulRemoteDataObject$ } from '@dspace/core/utilities/remote-data.utils';
 import { TranslateModule } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { PaginationComponent } from 'src/app/shared/pagination/pagination.component';
 
 import { AuditTableComponent } from './audit-table.component';
@@ -98,6 +99,57 @@ describe('AuditTableComponent', () => {
       const rowElements = fixture.debugElement.queryAll(By.css('tbody tr'));
       const el = rowElements[0].query(By.css('td:nth-child(7)')).nativeElement;
       expect(el.textContent).toContain(audits.page[0].subjectType);
+    });
+
+    it('should not render a disclosure button when the audit has no details', () => {
+      expect(fixture.debugElement.query(By.css('button.audit-row-toggle'))).toBeNull();
+    });
+  });
+
+  describe('when the audit has details', () => {
+    const detailedAudit = Object.assign(new Audit(), AuditMock, {
+      hasDetails: true,
+      isCollapsed: true,
+    });
+
+    beforeEach(() => {
+      detailedAudit.hasDetails = true;
+      detailedAudit.isCollapsed = true;
+      spyOn(component, 'getObjectRoute$').and.returnValue(of('/items/object-uuid'));
+      component.audits = Object.assign(new PaginatedList<Audit>(), {
+        page: [detailedAudit],
+      });
+      fixture.detectChanges();
+    });
+
+    it('should render the disclosure as a button that keyboard users can operate', () => {
+      const toggle = fixture.debugElement.query(By.css('button.audit-row-toggle'));
+
+      expect(toggle).toBeTruthy();
+      expect(toggle.nativeElement.tagName).toBe('BUTTON');
+      expect(toggle.nativeElement.getAttribute('type')).toBe('button');
+      expect(toggle.nativeElement.tabIndex).toBe(0);
+      expect(toggle.nativeElement.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.nativeElement.getAttribute('aria-controls')).toBe(detailedAudit.id);
+      expect(toggle.nativeElement.textContent).toContain(detailedAudit.eventType);
+      expect(toggle.query(By.css('a'))).toBeNull();
+
+      toggle.nativeElement.click();
+      fixture.detectChanges();
+
+      expect(detailedAudit.isCollapsed).toBeFalse();
+      expect(toggle.nativeElement.getAttribute('aria-expanded')).toBe('true');
+      expect(fixture.debugElement.query(By.css(`tr[id="${detailedAudit.id}"]`))).toBeTruthy();
+    });
+
+    it('should leave identifier links outside the disclosure button', () => {
+      const toggle = fixture.debugElement.query(By.css('button.audit-row-toggle'));
+      const links = fixture.debugElement.queryAll(By.css('tbody a'));
+
+      expect(links.length).toBeGreaterThan(0);
+      links.forEach((link) => {
+        expect(toggle.nativeElement.contains(link.nativeElement)).toBeFalse();
+      });
     });
   });
 });
